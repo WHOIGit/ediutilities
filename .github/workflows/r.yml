@@ -1,10 +1,5 @@
-# This workflow uses actions that are not certified by GitHub.
-# They are provided by a third-party and are governed by
-# separate terms of service, privacy policy, and support
-# documentation.
-#
-# See https://github.com/r-lib/actions/tree/master/examples#readme for
-# additional example workflows available for the R community.
+# R CMD check for ediutilities, based on the r-lib/actions v2 examples:
+# https://github.com/r-lib/actions/tree/v2/examples
 
 name: R
 
@@ -14,40 +9,47 @@ on:
   pull_request:
     branches: [ main ]
 
+permissions:
+  contents: write  # needed by the version-bump step on pushes to main
+
 jobs:
   build:
-    runs-on: macos-latest
-    strategy:
-      matrix:
-        r-version: ['4.2.2']
+    runs-on: ubuntu-latest
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+      R_KEEP_PKG_SOURCE: yes
 
     steps:
-      - uses: actions/checkout@v3
-      - name: Set up R ${{ matrix.r-version }}
-        uses: r-lib/actions/setup-r@f57f1301a053485946083d7a45022b278929a78a
+      - uses: actions/checkout@v4
+
+      - name: Set up R
+        uses: r-lib/actions/setup-r@v2
         with:
-          r-version: ${{ matrix.r-version }}
+          r-version: release
+          use-public-rspm: true  # prebuilt Linux binaries instead of source builds
+
       - name: Install dependencies
-        run: |
-          install.packages(c("remotes", "rcmdcheck"))
-          remotes::install_deps(dependencies = TRUE)
-        shell: Rscript {0}
+        uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: any::rcmdcheck
+          needs: check
+
       - name: Check
-        run: rcmdcheck::rcmdcheck(args = "--no-manual", error_on = "error")
-        shell: Rscript {0}
+        uses: r-lib/actions/check-r-package@v2
+        with:
+          args: 'c("--no-manual")'
+          error-on: '"error"'
+
       - name: Increment Version
-        # For pull requests to main branch only
-        if: contains(github.ref, 'main')
+        # Pushes to main only (i.e. after a PR is merged)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
-          VERSION=$(grep "Version:" DESCRIPTION | cut -f2- -d ' ')
-          VERSION_NUM=$(echo $VERSION |  awk -F'[.]' '{print $2}')
+          VERSION=$(grep "^Version:" DESCRIPTION | cut -f2- -d ' ')
+          VERSION_NUM=$(echo $VERSION | awk -F'[.]' '{print $2}')
           NEW_VERSION_NUM=$(($VERSION_NUM + 1))
-          # mac osx sed replacement only works with the double quotes
-          sed -i -e "s/0.$VERSION_NUM.0/0.$NEW_VERSION_NUM.0/g" DESCRIPTION
-          # mac osx sed needs to create a backup file - delete it here
-          rm DESCRIPTION-e
-          git add .
+          sed -i -E "s/^Version: 0\.$VERSION_NUM\.0$/Version: 0.$NEW_VERSION_NUM.0/" DESCRIPTION
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add DESCRIPTION
           git commit -m "increment version number"
           git push
