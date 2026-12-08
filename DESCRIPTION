@@ -6,7 +6,7 @@ Author: Joe Futrelle, Jaxine Wolfe, Joanne Koch
 Maintainer: Joe Futrelle <jfutrelle@whoi.edu>
 Description: Generates input for EML assembly line from templates
     and other sources.
-License: MIT
+License: MIT + file LICENSE
 Encoding: UTF-8
 LazyData: true
 Imports:
